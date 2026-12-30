@@ -44,8 +44,20 @@ const ITEMS = [
   ['wizard', 'hat', 'Wizard hat'], ['phones', 'hat', 'Big headphones'], ['propeller', 'hat', 'Propeller cap'], ['grad', 'hat', 'Graduation cap'], ['durian', 'hat', 'Durian helmet'], ['kopi', 'hat', 'Kopi cup'],
   ['berry', 'shell', 'Strawberry'], ['night', 'shell', 'Midnight'], ['melon', 'shell', 'Watermelon'], ['bean', 'shell', 'Kopi bean'], ['ocean', 'shell', 'Ocean'], ['tile', 'shell', 'Shophouse tile'], ['lava', 'shell', 'Lava lamp'], ['galaxy', 'shell', 'Galaxy'],
   ['wink', 'face', 'Wink'], ['smug', 'face', 'Smug'], ['heart', 'face', 'Heart eyes'], ['shades', 'face', 'Too cool'], ['wow', 'face', 'Gasp'], ['tongue', 'face', 'Cheeky'],
-].map(([id, kind, name]) => ({ id, kind, name }));
-const LOOT = [0.25, 0.4, 0.7], LOOT_SURE = 5;
+].map(([id, kind, name]) => ({ id, kind, name, month: 0 }));
+/* Two specials arrive with each month's machine. Once they have arrived they stay findable for good. */
+[['Firework crown', 'Fresh Start'], ['Heart boppers', 'Sweetheart'], ['Little umbrella', 'Monsoon'], ['Flowerpot', 'Garden'], ['Joystick', 'Arcade'], ['Straw sun hat', 'Beach Day'],
+  ['Hawker wok', 'Hawker Night'], ['Lion mane', 'Lion City'], ['Mooncake', 'Mooncake capsule'], ['Pumpkin', 'Spooky'], ['Tiny UFO', 'Outer Space'], ['Gingerbread house', 'Gingerbread']]
+  .forEach(([h, c], i) => ITEMS.push({ id: `m${i + 1}hat`, kind: 'hat', name: h, month: i + 1 }, { id: `m${i + 1}shell`, kind: 'shell', name: c, month: i + 1 }));
+const LOOT = [0.15, 0.25, 0.5], LOOT_SURE = 8;
+const NOTES = [
+  'You are doing better than you think. Signed, a capsule.', 'I drew you. I ran out of paper at the hair.', 'Good luck number: all of them.', 'If you find a spare sock, it’s mine. I don’t have feet for it. Long story.', 'Today’s forecast: 100% chance of you.',
+  'I tried to write a poem. Ball. Ball. Ball. The end.', 'Secret handshake: tap me twice. That’s it.', 'Mama says rest counts as progress.', 'You’re allowed to do it badly. That still counts.', 'I saved you the last kaya toast. Then I ate it. I saved you the plate.',
+  'Papa smiled today. We’ve logged it.', 'Something small and nice will happen. I’m the small and nice thing.', 'Do the easy bit first. Then look: you’ve started.', 'I counted your good days. I need more leaves.', 'Drink some water. The leaf insists.',
+  'Someone is glad you exist. It’s me. Also others.', 'Uncle Gogo says: when in doubt, spin.', 'A list with one thing on it is still a list.', 'I’d pick you for my team. We’d lose. It would be great.', 'Your future self says thanks. They also want snacks.',
+  'Grandma Pip says to call somebody. She didn’t say who. She looked at the phone.', 'Tiny steps are my only steps. Look how far I’ve rolled.', 'You can start again at any time of day. I checked.', 'This note is good for one deep breath. Go on.', 'I hid this so well that I forgot about it too.',
+  'Plan for today: be a bit kind, then a bit silly.', 'If today is a Common, that’s fine. Commons are most of the machine.', 'I believe in you a normal amount, which is loads.', 'Fun fact: capsules can’t frown. The glass is too tight.', 'Whatever you finished last, well done on that one.',
+];
 const STORY = [
   'Papa keeps a spreadsheet of everyone he trusts. You’re on it! Row 4.',
   'That serious moustache? Mama says it grew the day he sold his first stapler.',
@@ -71,6 +83,30 @@ const STORY = [
   'Uncle Gogo is visiting! Papa has cleaned the house four times. He calls it “an audit”.',
   'They didn’t say a word. Then the music came on, and they did the Double Plink. It takes two people. It always took two.',
   'There’s a new photo on Papa’s desk with everyone in it. He left a space at the end. He says it’s for you.',
+  'Uncle Gogo stayed. He said “one night”. He brought eleven suitcases.',
+  'Ten suitcases are full of glitter. He won’t say what’s in the last one. It’s ticking.',
+  'Papa made Uncle Gogo a house rota. Uncle Gogo filled in every box with “disco”.',
+  'Uncle Gogo puts kaya on EVERYTHING. Papa called it “a hostile takeover of toast”. Then he had four slices.',
+  'I asked Uncle Gogo why he left. He went quiet. Then he taught me to moonwalk, which is not an answer.',
+  'Mama says some people dance when they’re sad. I think she means both of them.',
+  'The ticking suitcase opened! It’s a clock shaped like an arcade. The hands stopped at 9:15.',
+  '9:15 was closing time on the last night. The arcade by the sea shut for good, and Papa and Gogo blamed each other.',
+  'Grandma Pip wrote again. “It was nobody’s fault. The sea got in. I told them so at the time. Nobody listens to a grandma in a capsule.”',
+  'We took the bus to see it. The old sign is still up. Only three letters still light: P, I and P.',
+  'Papa pressed his nose against the window for nine minutes. He said he was “assessing the site”.',
+  'There’s one machine left inside. It’s the one Mama kicked! You can still see the dent.',
+  'Uncle Gogo knew a secret way in. Papa knew who to ask for the key. They argued. We used the key. Gogo still climbed through the window.',
+  'It smells of salt and popcorn in there. Papa found his old name tag. It says PAPS. I will never recover.',
+  'We swept for three weekends. Papa made a chart. Gogo made a playlist. Mama made everyone stop for lunch.',
+  'The clock works again! One tiny part was missing. Papa had been wearing it as a tie clip this whole time.',
+  'Grandma Pip arrived. She is VERY small and VERY in charge. She fixed the wiring with a spoon.',
+  'Papa wrote a forty-page plan for the grand opening. Page one says “Invite everyone”. The other pages are blank. He says that’s the plan.',
+  'I’m doing a solo. A SOLO! I’ve practised the spin 212 times. I’ve fallen over 209 times.',
+  'It’s tonight. I can’t feel my leaf.',
+  'I fell over. In front of everybody. It went very quiet. Then Papa fell over too. On purpose. Then Gogo. Then the whole room.',
+  'They’re calling it the Triple Plonk. It’s the biggest dance by the sea. I INVENTED IT.',
+  'The arcade is open on weekends now. We only fixed the three letters that already worked. It’s called PIP.',
+  'There’s a coin on top of the machine by the door, for whoever turns up next. Mama says that’s how every good story starts.',
 ];
 /* A fixed roll for a moment in this save, so Undo and doing it again gives the same surprise. */
 function luck(s, key) {
@@ -79,17 +115,25 @@ function luck(s, key) {
   h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; h = Math.imul(h, 3266489909); h ^= h >>> 16;
   return (h >>> 0) / 4294967296;
 }
-const missing = s => ITEMS.filter(i => !s.album[i.id]);
+/* Everything that can be found so far: the regulars, plus specials for each month since this person started. */
+function unlocked(s, d = today()) {
+  const got = new Set([0]), last = d.slice(0, 7);
+  for (let ym = (s.start || d).slice(0, 7), i = 0; ym <= last && i < 12; ym = nextMonth(ym), i++) got.add(+ym.slice(5));
+  return ITEMS.filter(i => got.has(i.month) || s.album[i.id]);
+}
+const missing = (s, d = today()) => unlocked(s, d).filter(i => !s.album[i.id]);
 function award(s, key, d) {
-  const m = missing(s);
+  let m = missing(s, d);
   if (!m.length) return null;
+  const now = m.filter(i => i.month === +d.slice(5, 7)); /* this month's specials get a head start */
+  if (now.length && luck(s, key + 'special') < 0.4) m = now;
   const it = m[Math.floor(luck(s, key + 'which') * m.length)];
   s.album[it.id] = d;
   return it;
 }
-/* A finished task may bring something new for the album. Never a duplicate, and never more than 4 misses in a row. */
+/* A finished task may bring something new for the album. Never a duplicate, and never more than LOOT_SURE - 1 misses in a row. */
 function taskLoot(s, tier, lucky, d = today()) {
-  if (!missing(s).length) return null;
+  if (!missing(s, d).length || (tier === 0 && quickToday(s, d) > s.set.quick)) return null;
   s.lootMiss++;
   if (!lucky && s.lootMiss < LOOT_SURE && luck(s, 'loot' + s.done.length) >= LOOT[tier]) return null;
   s.lootMiss = 0;
@@ -101,11 +145,12 @@ function openGift(s, d = today()) {
   if (s.gift && !ready) return null;
   s.gift = d;
   if (!ready) return null;
-  if (s.story < STORY.length && (luck(s, 'gift' + d) < 0.5 || !missing(s).length)) return { type: 'story', n: s.story++ };
-  const it = award(s, 'gift' + d, d);
-  if (it) return { type: 'item', it };
-  s.balls += 3;
-  return { type: 'balls', n: 3 };
+  const x = luck(s, 'gift' + d);
+  if (s.story < STORY.length && (x < 0.34 || !s.story)) return { type: 'story', n: s.story++ };
+  if (x >= 0.34 && x < 0.44) { const it = award(s, 'gift' + d, d); if (it) return { type: 'item', it }; }
+  /* a pocket note and a ball: runs through all of them before any repeats */
+  s.balls++;
+  return { type: 'note', text: NOTES[(s.notes++ * 7 + Math.floor(luck(s, 'notes') * NOTES.length)) % NOTES.length] };
 }
 
 /* ---------- a goal to save for ---------- */
@@ -124,11 +169,11 @@ function dropGoal(s, d = today()) { if (s.goal) giveBack(s, s.goal.saved, d); s.
 
 /* ---------- state ---------- */
 const DEFAULT_SET = {
-  ball: 50, stepBalls: 3, catchBalls: 9, spendCap: 9, escape: 3, pity: 10, upg: 10, lucky: 1, streak: 4, sound: true, parent: 'turns', motion: '',
+  ball: 50, stepBalls: 3, catchBalls: 9, spendCap: 9, escape: 3, pity: 10, upg: 10, lucky: 1, streak: 4, quick: 5, sound: true, parent: 'turns', motion: '',
 };
 const LIMITS = {
   ball: [1, 100000], stepBalls: [1, 99], catchBalls: [0, 99], spendCap: [0, 99], escape: [0, 99],
-  pity: [1, 100], upg: [0, 100], lucky: [0, 99], streak: [0, 20],
+  pity: [1, 100], upg: [0, 100], lucky: [0, 99], streak: [0, 20], quick: [0, 99],
 };
 function fresh() {
   return {
@@ -137,7 +182,7 @@ function fresh() {
     tasks: STARTERS.map((t, i) => ({ id: 's' + i, name: t[1], tier: t[0], steps: stepsFor(t[0], t[2]), repeat: true })),
     active: null, pityCount: 0, lastTask: '', done: [],
     people: [], meets: [], reviewed: '', backup: '', shown: {},
-    seed: uid(), album: {}, wear: { hat: '', shell: '', face: '' }, lootMiss: 0, gift: '', story: 0, goal: null, goals: [],
+    seed: uid(), album: {}, wear: { hat: '', shell: '', face: '' }, lootMiss: 0, gift: '', story: 0, notes: 0, none: '', goal: null, goals: [],
   };
 }
 
@@ -179,12 +224,17 @@ function normalize(x) {
   s.meets = arr(x.meets).filter(o => isDate(o.d)).map(o => ({ pid: id(o.pid), name: str(o.name, 60), d: o.d }));
   s.reviewed = /^\d{4}-\d{2}$/.test(x.reviewed || '') ? x.reviewed : '';
   s.backup = isDate(x.backup) ? x.backup : '';
-  for (const [ym, o] of Object.entries(x.shown && typeof x.shown === 'object' ? x.shown : {})) if (/^\d{4}-\d{2}$/.test(ym) && isDate(o?.last)) s.shown[ym] = { n: int(o.n, 1, 31, 1), last: o.last };
+  for (const [ym, o] of Object.entries(x.shown && typeof x.shown === 'object' ? x.shown : {})) if (/^\d{4}-\d{2}$/.test(ym) && (isDate(o?.last) || o?.last === ym + '-00')) {
+    s.shown[ym] = { n: int(o.n, 1, 31, 1), last: o.last, log: {} };
+    for (const [day, v] of Object.entries(o.log && typeof o.log === 'object' ? o.log : {})) if (/^\d\d$/.test(day) && Array.isArray(v)) s.shown[ym].log[day] = [int(v[0], 0, 99, 0), str(v[1], 40).replace(/[^\w-]/g, '')];
+  }
   s.seed = str(x.seed, 40).replace(/[^\w-]/g, '') || s.seed;
   for (const i of ITEMS) if (isDate(x.album?.[i.id])) s.album[i.id] = x.album[i.id];
   for (const k of ['hat', 'shell', 'face']) if (ITEMS.some(i => i.kind === k && i.id === x.wear?.[k] && s.album[i.id])) s.wear[k] = x.wear[k];
   s.lootMiss = int(x.lootMiss, 0, 99, 0);
   s.gift = isDate(x.gift) ? x.gift : '';
+  s.notes = int(x.notes, 0, 1e6, 0);
+  s.none = isDate(x.none) ? x.none : '';
   s.story = int(x.story, 0, STORY.length, 0);
   if (x.goal && typeof x.goal === 'object' && str(x.goal.name).trim()) s.goal = { name: str(x.goal.name, 40), amt: int(x.goal.amt, 1, 1e9, 100), saved: int(x.goal.saved, 0, 1e9, 0) };
   s.goals = arr(x.goals).filter(o => isDate(o.d)).map(o => ({ d: o.d, name: str(o.name, 40), amt: int(o.amt, 0, 1e9, 0) }));
@@ -203,11 +253,12 @@ function streakInfo(s, d = today()) {
   return { n, claimed, level, inWeek: Math.min(7, n - (Math.ceil(Math.max(1, day) / 7) - 1) * 7), next: level < s.set.streak ? Math.ceil(day / 7) * 7 - n : 0 };
 }
 /* Call when a ball has been earned. Returns the bonus and whether it just went up. */
-function dailyBonus(s, d = today()) {
-  const ym = d.slice(0, 7), m = s.shown[ym];
+function dailyBonus(s, d = today(), src = '') {
+  const ym = d.slice(0, 7), m = s.shown[ym], entry = m && m.log && m.log[d.slice(8)];
+  if (entry && !src) entry[1] = ''; /* earned by more than a spend, so it stays whatever is deleted */
   if (m && m.last >= d) return { bonus: 0, up: false, first: false };
   const n = (m ? m.n : 0) + 1, bonus = streakLevel(s, n);
-  s.shown[ym] = { n, last: d };
+  s.shown[ym] = { n, last: d, log: { ...(m ? m.log : {}), [d.slice(8)]: [bonus, src] } };
   s.balls += bonus;
   return { bonus, up: n > 1 && bonus > streakLevel(s, n - 1), day: n, first: true };
 }
@@ -245,10 +296,19 @@ const monthSum = (list, ym, cat) => list.reduce((a, o) => a + ((!cat || o.cat ==
 function poolLeft(s, d = today()) {
   return Math.max(0, rateAt(s, d).pool - monthSum(s.prizes.filter(o => !o.free), d.slice(0, 7)));
 }
+/* "Spent nothing today": one ball a day, only while nothing has been logged. */
+const canSayNone = (s, d = today()) => s.spendBalls.d !== d && s.set.spendCap > 0;
+function sayNone(s, d = today()) {
+  if (!canSayNone(s, d)) return 0;
+  s.spendBalls = { d, n: 1 }; s.none = d; s.balls++;
+  return 1;
+}
 /* Adds a spend; returns how many balls it earned. */
 function addSpend(s, amt, cat, d = today()) {
   if (s.spendBalls.d !== d) s.spendBalls = { d, n: 0 };
-  const ball = s.spendBalls.n < s.set.spendCap;
+  const swap = s.none === d; /* the day already has its "nothing" ball, so the first spend takes its place */
+  if (swap) s.none = '';
+  const ball = !swap && s.spendBalls.n < s.set.spendCap;
   if (ball) { s.spendBalls.n++; s.balls++; }
   s.spends.push({ id: uid(), d, cat, amt, ball });
   return ball ? 1 : 0;
@@ -258,6 +318,15 @@ function removeSpend(s, id) {
   if (!o) return;
   s.spends = s.spends.filter(x => x !== o);
   if (o.ball) s.balls = Math.max(0, s.balls - 1);
+  /* if this spend was the only thing that made the day count, the day and its bonus go too */
+  const m = s.shown[o.d.slice(0, 7)], day = o.d.slice(8), e = m && m.log && m.log[day];
+  if (!e || e[1] !== o.id) return;
+  const other = s.spends.find(x => x.d === o.d && x.ball);
+  if (other) { e[1] = other.id; return; }
+  s.balls = Math.max(0, s.balls - e[0]);
+  delete m.log[day];
+  if (--m.n < 1) delete s.shown[o.d.slice(0, 7)];
+  else if (m.last === o.d) { const left = Object.keys(m.log).sort().pop(); m.last = left ? `${o.d.slice(0, 7)}-${left}` : `${o.d.slice(0, 7)}-00`; }
 }
 
 /* ---------- gacha ---------- */
@@ -290,9 +359,12 @@ function pull(s, r = rnd) {
   s.active = { id: t.id, name: t.name, tier, steps: [...t.steps], done: 0, lucky, repeat: t.repeat };
   return { from, tier, lucky };
 }
-const perStep = (s, a) => s.set.stepBalls + (a.lucky ? s.set.lucky : 0);
+/* Quick tasks pay in full a few times a day, then 1 ball each until tomorrow. */
+const quickToday = (s, d = today()) => s.done.reduce((n, o) => n + (o.tier === 0 && o.d === d ? 1 : 0), 0);
+const quickSpent = (s, d = today()) => quickToday(s, d) >= s.set.quick;
+const perStep = (s, a, d = today()) => a.tier === 0 && quickSpent(s, d) ? Math.min(1, s.set.stepBalls) : s.set.stepBalls + (a.lucky ? s.set.lucky : 0);
 function doStep(s, d = today()) {
-  const a = s.active, n = perStep(s, a);
+  const a = s.active, n = perStep(s, a, d);
   s.balls += n;
   a.done++;
   const finished = a.done >= a.steps.length;
@@ -365,4 +437,4 @@ function review(s, ym) {
   return { ym, tasks: tasks.length, epics: tasks.filter(t => t.tier === 2).length, people: new Set(meets.map(m => m.pid)).size, saved, best, parent, days: s.shown[ym] ? s.shown[ym].n : 0, effort: tasks.length + meets.length };
 }
 
-if (typeof module !== 'undefined') module.exports = { ITEMS, STORY, luck, taskLoot, openGift, claimGoal, dropGoal, goalFull, missing, TIERS, MULT, AVG_MULT, SLOT_ODDS, fresh, normalize, bucket, poolLeft, addSpend, removeSpend, setRates, rateAt, tierChances, pityLeft, pull, doStep, retire, streakInfo, dailyBonus, escapeTask, dropBall, plan, catchUp, daysLeft, reviewDue, review, daysBetween, daysIn, nextMonth, prevMonth, stepsFor, perStep };
+if (typeof module !== 'undefined') module.exports = { NOTES, STORY_COUNT: STORY.length, unlocked, sayNone, canSayNone, quickSpent, ITEMS, STORY, luck, taskLoot, openGift, claimGoal, dropGoal, goalFull, missing, TIERS, MULT, AVG_MULT, SLOT_ODDS, fresh, normalize, bucket, poolLeft, addSpend, removeSpend, setRates, rateAt, tierChances, pityLeft, pull, doStep, retire, streakInfo, dailyBonus, escapeTask, dropBall, plan, catchUp, daysLeft, reviewDue, review, daysBetween, daysIn, nextMonth, prevMonth, stepsFor, perStep };

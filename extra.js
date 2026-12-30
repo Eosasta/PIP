@@ -31,7 +31,7 @@ function openGiftNow() {
   if (!g) return closeSheet();
   boom(.25); hiss(.15, 2400, { vol: .3 }); [0, 2, 4, 5].forEach((n, i) => tone(SCALE[n], .3, { at: i * .07 })); confetti(80);
   if (g.type === 'item') return itemSheet(g.it);
-  if (g.type === 'balls') return openSheet('3 bonus balls!', `<p class="c">You’ve found everything, so Pip gave you some of his own.</p><button class="btn" data-a="closeSheet">Thanks, Pip</button>`);
+  if (g.type === 'note') return openSheet('A note from Pip, and a ball', `<div class="pipbox" style="width:140px">${pipArt({ mood: 'happy' })}</div><p class="note">${g.text}</p><button class="btn" data-a="closeSheet">Thanks, Pip</button>`);
   openSheet(`Pip Family Files, page ${g.n + 1}`, `<div class="pipbox" style="width:150px">${pipArt({ mood: 'smug' })}</div><p class="say pip gossip">Psst. ${STORY[g.n]}</p><p class="small c">${g.n + 1 < STORY.length ? `Page ${g.n + 1} of ${STORY.length}. It’s kept in your album.` : 'That’s the last page, for now.'}</p><button class="btn" data-a="closeSheet">No way!</button>`);
 }
 
@@ -39,15 +39,17 @@ function openGiftNow() {
 const KINDS = [['hat', 'Hats'], ['shell', 'Capsules'], ['face', 'Faces']];
 const itemArt = i => pipArt({ balls: i.kind === 'face' ? 0 : 5, wear: { [i.kind]: i.id } });
 function itemSheet(it) {
-  openSheet('New for your album!', `<div class="pipbox newitem" style="width:170px">${pipArt({ balls: 5, mood: it.kind === 'face' ? '' : 'star', wear: { [it.kind]: it.id } })}</div><p class="upg" style="font-size:28px">${it.name}</p><p class="small c">${Object.keys(S.album).length} of ${ITEMS.length} collected</p><button class="btn" data-a="wear" data-v="${it.id}">Wear it now</button><button class="btn plain" data-a="closeSheet">Keep it in the album</button>`);
+  openSheet('New for your album!', `<div class="pipbox newitem" style="width:170px">${pipArt({ balls: 5, mood: it.kind === 'face' ? '' : 'star', wear: { [it.kind]: it.id } })}</div><p class="upg" style="font-size:28px">${it.name}</p><p class="small c">${Object.keys(S.album).length} of ${unlocked(S).length} collected${it.month ? ` · a ${monthName(`2027-${pad(it.month)}`)} special` : ''}</p><button class="btn" data-a="wear" data-v="${it.id}">Wear it now</button><button class="btn plain" data-a="closeSheet">Keep it in the album</button>`);
   confetti(70); snd('big');
 }
 function album() {
-  const n = Object.keys(S.album).length;
+  const all = unlocked(S), n = Object.keys(S.album).length, m = +today().slice(5, 7), now = all.filter(i => i.month === m);
+  const cell = i => S.album[i.id] ? `<button data-a="wear" data-v="${i.id}" aria-pressed="${S.wear[i.kind] === i.id}">${itemArt(i)}<span>${i.name}</span></button>` : `<div class="lost">${itemArt(i)}<span>???</span></div>`;
   return `${back('home', 'Album')}<div class="pipbox" style="width:min(44vw,170px)">${pipArt({ balls: 5, label: 'Pip, dressed up' })}</div>
-<div><p class="c" style="margin-bottom:6px">${n} of ${ITEMS.length} collected</p><div class="meter"><i style="width:${n / ITEMS.length * 100}%"></i></div></div>
+<div><p class="c" style="margin-bottom:6px">${n} of ${all.length} collected</p><div class="meter"><i style="width:${n / all.length * 100}%"></i></div></div>
 <p class="small c">Finished tasks can bring something new, and so can Pip’s sealed capsules. Tap one to wear it.</p>
-${KINDS.map(([k, t]) => { const l = ITEMS.filter(i => i.kind === k); return `<h2>${t} · ${l.filter(i => S.album[i.id]).length} of ${l.length}</h2><div class="album">${l.map(i => S.album[i.id] ? `<button data-a="wear" data-v="${i.id}" aria-pressed="${S.wear[k] === i.id}">${itemArt(i)}<span>${i.name}</span></button>` : `<div class="lost">${itemArt(i)}<span>???</span></div>`).join('')}</div>`; }).join('')}
+${now.length ? `<h2>${monthName(today().slice(0, 7))} specials · ${now.filter(i => S.album[i.id]).length} of ${now.length}</h2><div class="album two-up">${now.map(cell).join('')}</div>` : ''}<p class="small c">${all.length < ITEMS.length ? 'Two new specials arrive with each month’s machine. They never leave, so there’s no rush.' : 'You’ve reached every month’s specials.'}</p>
+${KINDS.map(([k, t]) => { const l = all.filter(i => i.kind === k && !(i.month && i.month === m)); return `<h2>${t} · ${l.filter(i => S.album[i.id]).length} of ${l.length}</h2><div class="album">${l.map(cell).join('')}</div>`; }).join('')}
 <h2>Pip Family Files · ${S.story} of ${STORY.length}</h2>
 ${S.story ? `<section class="card">${STORY.slice(0, S.story).map((t, i) => `<p><b>${i + 1}.</b> ${t}</p>`).join('')}</section>` : ''}${S.story < STORY.length ? `<p class="small c">The next page is in one of Pip’s sealed capsules.</p>` : ''}`;
 }

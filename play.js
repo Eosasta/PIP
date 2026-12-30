@@ -302,7 +302,7 @@ async function playShow({ from, tier, lucky }) {
   sh.insertAdjacentHTML('beforeend', `<section class="card prize p${tier} ${lucky ? 'lucky' : ''}"><i class="foil"></i><div class="pipbox" style="width:150px">${pipArt({ mood: tier ? 'star' : 'happy', shell: tier })}</div>
 <div class="c"><span class="tier t${tier}">${lucky ? 'Lucky Epic' : TIERS[tier]}</span></div><h1 class="c">${esc(a.name)}</h1>
 ${a.steps.length > 1 ? a.steps.map((t, i) => `<div class="step"><span class="box">${i + 1}</span><span>${esc(t)}</span></div>`).join('') : ''}
-<p class="c">${a.steps.length > 1 ? `${n} balls a step, ${n * a.steps.length} in total` : `Pays ${plural(n, 'ball')}`}</p><button class="btn" data-a="showDone">Let’s do it</button>${lucky ? '<button class="btn plain sm" data-a="shareLucky">Share the luck</button>' : ''}</section>`);
+<p class="c">${a.steps.length > 1 ? `${n} balls a step, ${n * a.steps.length} in total` : `Pays ${plural(n, 'ball')}${a.tier === 0 && quickSpent(S) ? ' until tomorrow' : ''}`}</p><button class="btn" data-a="showDone">Let’s do it</button>${lucky ? '<button class="btn plain sm" data-a="shareLucky">Share the luck</button>' : ''}</section>`);
 }
 
 /* The crank can be turned with a finger: one full turn pulls. */

@@ -1,5 +1,5 @@
 /* PIP screens. State lives in S and is saved after every change; core.js holds the rules, art.js the drawings. */
-const VERSION = '0.5';
+const VERSION = '0.6';
 const KEY = 'pip1';
 const $ = q => document.querySelector(q);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -97,8 +97,8 @@ function render() {
 function commit(opts = {}) { save(); if (!opts.quiet) render(); }
 
 /* The streak: called right after a ball is earned. Shows the bonus, and a bigger moment when it goes up. */
-function claimDaily() {
-  const r = dailyBonus(S);
+function claimDaily(src) {
+  const r = dailyBonus(S, today(), src);
   if (r.up) pushPop(() => {
     openSheet('Daily bonus upgraded!', `<div class="pipbox" style="width:150px">${pipArt({ balls: S.balls, mood: 'star' })}</div><p class="upg">+${r.bonus} every day</p><p class="c">You have shown up ${r.day} days this month. Your first ball each day now brings ${plural(r.bonus, 'extra ball')}.</p><button class="btn" data-a="closeSheet">Yes!</button>`);
     confetti(130); snd('big');
@@ -138,11 +138,12 @@ function bucketCard(cat, name) {
   const wait = b.now < 0 && b.share > 0 ? Math.ceil(-b.now / b.share) : 0;
   return `<button class="card money" data-a="tab" data-v="money"><span>${name}</span><span class="big ${b.now < 0 ? 'neg' : ''}">${money(b.now)}</span><span class="small">${b.now < 0 ? (wait ? `Back above zero in ${plural(wait, 'day')}` : 'Below zero') : 'left for today'}</span></button>`;
 }
+const quickNote = t => t === 0 && quickSpent(S) ? `<p class="small">You’ve done ${S.set.quick} quick ones today. Amazing! More are welcome, and they pay 1 ball until tomorrow.</p>` : '';
 function sprintCard() {
   const a = S.active;
   return `<section class="card ${a.lucky ? 'lucky' : ''}"><div class="row"><h2>${esc(a.name)}</h2><span class="tier t${a.tier}">${a.lucky ? 'Lucky Epic' : TIERS[a.tier]}</span></div>
 ${a.steps.length > 1 ? a.steps.map((t, i) => `<div class="step ${i < a.done ? 'ok' : i === a.done ? 'now' : ''}"><span class="box">${i < a.done ? icon('tick', 4) : ''}</span><span>${esc(t)}</span></div>`).join('') + `<p class="small">${a.done} of ${a.steps.length} steps done</p>` : ''}
-<button class="btn" data-a="step">${a.steps.length > 1 ? `Step ${a.done + 1} done` : 'Done'} · +${plural(perStep(S, a), 'ball')}</button></section>`;
+${quickNote(a.tier)}<button class="btn" data-a="step">${a.steps.length > 1 ? `Step ${a.done + 1} done` : 'Done'} · +${plural(perStep(S, a), 'ball')}</button></section>`;
 }
 function home() {
   const set = S.active && S.balls === 0;
@@ -190,7 +191,7 @@ ${S.balls < S.set.escape ? '<p class="small c">Not enough balls yet. Logging spe
 <div class="machine" id="machine">${machineArt()}<canvas id="dome" width="448" height="448" aria-hidden="true"></canvas><button class="charm" id="charm" aria-label="Lucky charm"><svg class="art" viewBox="-30 -30 60 60" stroke="${INK}" stroke-width="5" stroke-linejoin="round">${symArt(THEMES[+today().slice(5, 7) - 1])}</svg></button><button id="handle" aria-label="Turn the crank" tabindex="-1"></button></div>
 <div class="ritual"><p class="c" id="rit">Feeling lucky? Play with the glass first.</p></div>
 <button class="btn" data-a="crank" id="crankBtn">Turn the crank</button>
-<p class="small c">Or turn the yellow handle with your finger. You can also try knocking, holding, swirling, drawing a star or rubbing the charm: rituals are just for fun and never change the odds.</p>${links}${book}`;
+${quickNote(0)}<p class="small c">Or turn the yellow handle with your finger. You can also try knocking, holding, swirling, drawing a star or rubbing the charm: rituals are just for fun and never change the odds.</p>${links}${book}`;
 }
 function taskList() {
   return `${back('tasks', 'My tasks')}<button class="btn" data-a="quick">Put in a task</button>
@@ -231,7 +232,7 @@ function odds() {
 ${TIERS.map((t, i) => `<tr><td>${t}</td><td>${pc(c.before[i])}</td><td>${pc(c.after[i])}</td></tr>`).join('')}<tr><td>Lucky Epic</td><td>–</td><td>${pc(c.lucky)}</td></tr></table>
 <p>${c.has[2] ? `You always get an Epic within ${S.set.pity} pulls. The guarantee makes Epics a little more common than the table shows.` : 'There are no Epic tasks in the machine, so upgrades and the guarantee are off.'}</p>
 <p>Rituals never change the odds. They are just for fun.</p>
-<h2>Album finds</h2><p>Each finished task can bring something new: ${LOOT.map((x, i) => `${TIERS[i]} ${x * 100}%`).join(', ')}, and always on a Lucky Epic. You never get duplicates, and never miss more than ${LOOT_SURE - 1} times in a row.</p>
+<h2>Album finds</h2><p>Each finished task can bring something new: ${LOOT.map((x, i) => `${TIERS[i]} ${Math.round(x * 100)}%`).join(', ')}, and always on a Lucky Epic. You never get duplicates, and never miss more than ${LOOT_SURE - 1} times in a row. After ${S.set.quick} quick tasks in a day, further ones pay 1 ball and skip the album until tomorrow.</p>
 <h2>Plinko</h2><table><tr><th>Slot</th><th>Chance</th><th>Prize</th></tr>${[4, 3, 2, 1, 0].map(i => `<tr><td>${i === 4 ? 'Centre' : i === 0 ? 'Edge' : `${4 - i} out`}</td><td>${(SLOT_ODDS[i] * (i === 4 ? 1 : 2) * 100).toFixed(1)}%</td><td>${money(Math.max(1, Math.round(S.set.ball * MULT[i])))}</td></tr>`).join('')}</table>
 <p>A ball pays ${money(Math.round(S.set.ball * AVG_MULT))} on average.</p>`);
 }
@@ -362,7 +363,7 @@ ${met.length ? `<h2>Catch-ups</h2><p>${met.map(m => niceDate(m.d)).join(', ')}</
 /* ---------- settings ---------- */
 const FIELDS = [['Budgets', [['fun', 'Fun base budget, each month', 1], ['food', 'Food base budget, each month', 1], ['pool', 'Savings pool, each month', 1]]],
 ['Balls', [['ball', 'What one ball is worth', 1], ['stepBalls', 'Balls per task step'], ['catchBalls', 'Balls for a catch-up'], ['spendCap', 'Most balls from spends in a day'], ['escape', 'Balls to escape a task'], ['streak', 'Daily bonus grows up to (0 turns it off)']]],
-['Gacha', [['pity', 'Epic guaranteed within how many pulls'], ['upg', 'Lucky upgrade chance, %'], ['lucky', 'Extra balls per Lucky Epic step']]]];
+['Gacha', [['pity', 'Epic guaranteed within how many pulls'], ['upg', 'Lucky upgrade chance, %'], ['lucky', 'Extra balls per Lucky Epic step'], ['quick', 'Quick tasks at full pay each day']]]];
 const isRate = k => ['fun', 'food', 'pool'].includes(k);
 function settings() {
   const r = rateAt(S, today());
@@ -423,7 +424,7 @@ function spendScreen() {
 <div class="arena"><button class="dir fees" data-a="swipe" data-v="fees" disabled>Fees</button><button class="dir fun" data-a="swipe" data-v="fun" disabled>Fun</button><div class="amt zero" id="amt" aria-live="polite">${padText()}</div><button class="dir food" data-a="swipe" data-v="food" disabled>Food</button></div>
 <p class="small c" id="hint">Type an amount, then swipe it.</p>
 <div class="pad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'].map(k => `<button data-a="key" data-v="${k}" ${k === 'del' ? 'aria-label="Delete"' : ''}>${k === 'del' ? icon('del') : k}</button>`).join('')}</div>
-<button class="btn plain" data-a="spendEnd">${logged ? 'Done' : 'Skip'}</button>`);
+${!logged && canSayNone(S) ? '<div class="two"><button class="btn sm" data-a="none">Spent nothing today</button><button class="btn plain sm" data-a="spendEnd">Skip</button></div>' : `<button class="btn plain" data-a="spendEnd">${logged ? 'Done' : 'Skip'}</button>`}`);
   const card = $('#amt');
   let p = null;
   const dirOf = (x, y) => Math.max(Math.abs(x), Math.abs(y)) < 56 ? '' : y < 0 && -y > Math.abs(x) ? 'fees' : Math.abs(x) >= Math.abs(y) ? (x < 0 ? 'fun' : 'food') : '';
@@ -451,15 +452,15 @@ function logSpend(cat) {
   const amt = padCents();
   if (!amt) return;
   remember();
-  const n = addSpend(S, amt, cat), extra = n ? claimDaily() : 0;
+  const n = addSpend(S, amt, cat), extra = n ? claimDaily(S.spends[S.spends.length - 1].id) : 0;
   save(); logged++; pad$ = '';
   spendScreen(); earned(n + extra);
   const b = cat === 'fees' ? null : bucket(S, cat);
   toast(cat === 'fees' ? `${money(amt)} in Fees${bonusText(extra)}` : `${cat === 'fun' ? 'Fun' : 'Food'}: ${b.now < 0 ? `${money(b.now)}, it will climb back` : `${money(b.now)} left for today`}${bonusText(extra)}`, true);
 }
 let fromOpen = true;
-function spendEnd() {
-  hideToast(); undo = null;
+function spendEnd(keep) {
+  if (keep !== 'keep') { hideToast(); undo = null; }
   const p = plan(S);
   if (!fromOpen || !p) { closeOv(); render(); return; }
   if (p.next.p.last === today()) { closeOv(); render(); return; }
@@ -537,6 +538,7 @@ const A = {
   tab: v => { if (!dropping) go(v); }, closeSheet,
   undo: () => { if (!undo) return; clearPops(); pendingGift = null; S = normalize(JSON.parse(undo)); undo = null; save(); hideToast(); closeSheet(); if ($('#amt')) { logged = Math.max(0, logged - 1); spendScreen(); } render(); toast('Undone'); },
   spend: () => { fromOpen = false; startSpend(); }, key, swipe: logSpend, spendEnd,
+  none: () => { remember(); const n = sayNone(S), x = n ? claimDaily() : 0; save(); spendEnd('keep'); earned(n + x); confetti(40); toast(`Thanks for checking in! +${plural(n, 'ball')}${bonusText(x)}`, true); },
   closeFlow: () => { closeOv(); render(); },
   metOpen: v => { remember(); const n = catchUp(S, v), x = n ? claimDaily() : 0; save(); closeOv(); mood = 'star'; render(); earned(n + x); confetti(60); toast(n ? `Lovely! +${plural(n, 'ball')}${bonusText(x)}` : 'Lovely!', true); },
   met: v => { remember(); const n = catchUp(S, v), x = n ? claimDaily() : 0; commit(); snd('good'); confetti(60); toast(n ? `Lovely! +${plural(n, 'ball')}${bonusText(x)}` : 'Lovely! Countdown restarted.', true); },
