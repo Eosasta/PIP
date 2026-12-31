@@ -82,6 +82,13 @@ THEMES.forEach((t, i) => {
   SHELL[`m${i + 1}shell`] = [t.body, t.trim, 'rgba(255,255,255,.9)', 'rgba(255,255,255,.5)'];
   PATTERN[`m${i + 1}shell`] = SPOT.map(p => `<path transform="translate(${p[0]} ${p[1]}) scale(.34)" d="${SYM[t.sym]}" fill="${t.accent}" stroke-width="8"/>`).join('');
 });
+/* The two earned skins: a shirt and tie, and a gold capsule with a rosette. They replace the star. */
+const NOSTAR = ['office', 'employee'];
+SHELL.office = ['#FFFFFF', '#33459B', '#C5CEF5', '#D5DCF0'];
+SHELL.employee = ['#FFC42E', '#D98F00', '#FFF3C4', '#FFF0B0'];
+PATTERN.office = stroke('M180 226V296', 3, '#B9C2DA') + '<path d="M168 214H192L187 228L196 266L180 284L164 266L173 228Z" fill="#E8574A" stroke-width="5"/>' + stroke('M173 228H187', 5) + '<path d="M138 206L180 216L156 240Z" fill="#fff" stroke-width="5"/><path d="M222 206L180 216L204 240Z" fill="#fff" stroke-width="5"/>' + stroke('M226 250H254', 5) + stroke('M234 248V236', 6, '#17B3A3') + stroke('M244 248V239', 6, '#FF7A59');
+const twinkle = (x, y, k, d) => `<path class="twk" style="animation-delay:${d}s" transform="translate(${x} ${y}) scale(${k})" d="M0-14Q2-2 14 0Q2 2 0 14Q-2 2-14 0Q-2-2 0-14Z" fill="#fff" stroke="none"/>`;
+PATTERN.employee = twinkle(100, 224, .9, 0) + twinkle(126, 266, .7, .5) + twinkle(258, 222, .8, .9) + twinkle(238, 264, 1, .3) + '<path d="M162 258L150 296L168 288L179 302L190 288L208 296L198 258Z" fill="#33459B" stroke-width="5"/>' + `<path transform="translate(180 238)" d="${Array.from({ length: 25 }, (_, i) => `${i ? 'L' : 'M'}${(Math.cos(i * Math.PI / 12) * (i % 2 ? 24 : 31)).toFixed(1)} ${(Math.sin(i * Math.PI / 12) * (i % 2 ? 24 : 31)).toFixed(1)}`).join('')}Z" fill="#4A5FC1" stroke-width="5"/>` + '<circle cx="180" cy="238" r="18" fill="#FFF1CF" stroke-width="4"/>' + `<path transform="translate(180 239) scale(.5)" d="${STAR}" fill="#E8574A" stroke-width="7"/>`;
 const symArt = (t, k = 1) => `<path transform="scale(${k})" d="${SYM[t.sym]}" fill="${t.accent}"/>`;
 
 /* who: pip | papa | mama; mood: '' | happy | star | sleep */
@@ -118,7 +125,7 @@ function pipArt({ balls = 0, mood = '', who = 'pip', shell = '', label = '', wea
   s += `<g class="face">${f}</g>` + stroke('M82 146Q90 106 118 86', 8, L);
   s += `<path d="M66 198H294C294 264 246 298 180 298S66 264 66 198Z" fill="${M}"/>${pat && PATTERN[pat] ? PATTERN[pat] : ''}<rect x="52" y="186" width="256" height="24" rx="12" fill="${D}"/>`;
   if (st === 0) s += el(128, 188, 19, 14, SKIN) + el(232, 188, 19, 14, SKIN);
-  if (who === 'pip') s += `<path transform="translate(180 252)" d="${STAR}" fill="${shell === 2 || shell === 'lava' ? '#fff' : '#FFD23F'}" stroke-width="5"/>`;
+  if (who === 'pip' && !NOSTAR.includes(pat)) s += `<path transform="translate(180 252)" d="${STAR}" fill="${shell === 2 || shell === 'lava' ? '#fff' : '#FFD23F'}" stroke-width="5"/>`;
   s += stroke('M92 228Q102 256 128 270', 8, G);
   if (who === 'papa') s += '<circle cx="150" cy="134" r="20" fill="none" stroke-width="5"/><circle cx="210" cy="134" r="20" fill="none" stroke-width="5"/>' + stroke('M170 132Q180 127 190 132') +
     '<path d="M180 152C170 142 156 146 150 156C162 160 174 160 180 152C186 160 198 160 210 156C204 146 190 142 180 152Z" fill="#8A5838" stroke-width="4"/><path d="M168 208H192L187 222L196 262L180 280L164 262L173 222Z" fill="#E8574A" stroke-width="5"/>' + stroke('M173 222H187');
@@ -154,6 +161,6 @@ const ICONS = {
   home: 'M4 11L12 4L20 11V20H14V14H10V20H4Z', tasks: 'M12 3A9 9 0 1 0 12 21A9 9 0 1 0 12 3ZM3 12H21', plinko: 'M12 5h.01M7 12h.01M17 12h.01M12 12h.01M4 19h.01M12 19h.01M20 19h.01',
   people: 'M9 11A3.5 3.5 0 1 0 9 4A3.5 3.5 0 1 0 9 11ZM2.5 20C2.5 16 5 14 9 14S15.5 16 15.5 20M16 4.5A3.5 3.5 0 0 1 16 10.7M18 14.5C20.3 15.3 21.5 17 21.5 20',
   gear: 'M12 15.5A3.5 3.5 0 1 0 12 8.5A3.5 3.5 0 1 0 12 15.5ZM12 2.5V5M12 19V21.5M2.5 12H5M19 12H21.5M5.3 5.3L7 7M17 17L18.7 18.7M18.7 5.3L17 7M7 17L5.3 18.7',
-  back: 'M15 5L8 12L15 19', x: 'M6 6L18 18M18 6L6 18', tick: 'M5 12.5L10 17.5L19 7', del: 'M9 5H20V19H9L3 12ZM12 9.5L17 14.5M17 9.5L12 14.5',
+  list: 'M4 6.5L6 8.5L9.5 4.5M4 16L6 18L9.5 14M13 7H20.5M13 16.5H20.5', back: 'M15 5L8 12L15 19', x: 'M6 6L18 18M18 6L6 18', tick: 'M5 12.5L10 17.5L19 7', del: 'M9 5H20V19H9L3 12ZM12 9.5L17 14.5M17 9.5L12 14.5',
 };
 const icon = (n, w = 2.4) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="${n === 'plinko' ? 4 : w}" stroke-linecap="round" stroke-linejoin="round"><path d="${ICONS[n]}"/></svg>`;

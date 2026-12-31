@@ -1,5 +1,5 @@
 /* PIP screens. State lives in S and is saved after every change; core.js holds the rules, art.js the drawings. */
-const VERSION = '0.6';
+const VERSION = '0.7';
 const KEY = 'pip1';
 const $ = q => document.querySelector(q);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -89,8 +89,9 @@ const TABS = [['home', 'Home'], ['tasks', 'Tasks'], ['plinko', 'Plinko'], ['peop
 function go(t) { hideToast(); undo = null; tab = t; mood = ''; render(); $('#main').scrollTop = 0; }
 function render() {
   stopDome();
-  $('#main').innerHTML = { home, tasks, plinko, people, money: moneyScreen, album, list: taskList, settings }[tab]();
-  $('#nav').innerHTML = TABS.map(([k, n]) => `<button data-a="tab" data-v="${k}" ${k === tab || (k === 'home' && ['money', 'settings', 'album'].includes(tab)) || (k === 'tasks' && tab === 'list') ? 'aria-current="page"' : ''}>${icon(k)}${n}</button>`).join('');
+  if (S.start && rollWeek(S)) { const u = undoFresh; undoFresh = !!undo; save(); undoFresh = u; } /* a new week must not cancel a pending Undo */
+  $('#main').innerHTML = { home, tasks, plinko, people, money: moneyScreen, album, weekly, list: taskList, settings }[tab]();
+  $('#nav').innerHTML = TABS.map(([k, n]) => `<button data-a="tab" data-v="${k}" ${k === tab || (k === 'home' && ['money', 'settings', 'album', 'weekly'].includes(tab)) || (k === 'tasks' && tab === 'list') ? 'aria-current="page"' : ''}>${icon(k)}${n}</button>`).join('');
   if (tab === 'tasks' && !S.active && S.tasks.length) { startDome(); startCrank(); }
   if (tab === 'plinko') drawBoard();
 }
@@ -157,6 +158,7 @@ ${pipBox(mood || (set ? 'sleep' : '')).replace('<div class="pipbox">', '<div cla
 <div class="two">${bucketCard('fun', 'Fun')}${bucketCard('food', 'Food')}</div>
 <div class="two"><button class="btn plain sm" data-a="spend">Log a spend</button><button class="btn plain sm" data-a="quick">Put in a task</button></div>
 ${S.active ? sprintCard() : `<button class="btn" data-a="tab" data-v="tasks">Pull a task</button>`}
+${weekCard()}
 ${S.balls ? `<button class="btn plain" data-a="tab" data-v="plinko">Drop your ${plural(S.balls, 'ball')}</button>` : ''}
 ${giftCard()}
 ${streakCard()}
@@ -178,7 +180,7 @@ ${list.length ? `<section class="card">${list.map(o => `<div class="row"><span>$
 
 /* ---------- tasks and the machine ---------- */
 function tasks() {
-  const links = `<button class="btn plain" data-a="quick">Put in a task</button><div class="two"><button class="btn plain sm" data-a="tab" data-v="list">My tasks</button><button class="btn plain sm" data-a="odds">See the odds</button></div>`;
+  const links = `<button class="btn plain" data-a="quick">Put in a task</button><button class="btn plain sm" data-a="tab" data-v="weekly">Weekly list</button><div class="two"><button class="btn plain sm" data-a="tab" data-v="list">My tasks</button><button class="btn plain sm" data-a="odds">See the odds</button></div>`;
   const left = pityLeft(S), full = Math.min(100, (S.set.pity - left + 1) / S.set.pity * 100);
   const pity = S.tasks.some(t => t.tier === 2) ? `<section><p class="c" style="margin-bottom:6px">${left === 1 ? 'Epic guaranteed on this pull!' : `Epic guaranteed in ${left} pulls or fewer`}</p><div class="meter" role="img" aria-label="Pity counter"><i style="width:${full}%"></i></div></section>` : '';
   const book = S.done.length ? `<h2>Collection · ${S.done.length}</h2><section class="card">${[...S.done].reverse().slice(0, 30).map(o => `<div class="row"><span>${esc(o.name)}<br><span class="small">${niceDate(o.d)}</span></span><span class="tier t${o.tier}">${o.lucky ? 'Lucky' : TIERS[o.tier]}</span></div>`).join('')}</section>` : '';
@@ -362,7 +364,7 @@ ${met.length ? `<h2>Catch-ups</h2><p>${met.map(m => niceDate(m.d)).join(', ')}</
 
 /* ---------- settings ---------- */
 const FIELDS = [['Budgets', [['fun', 'Fun base budget, each month', 1], ['food', 'Food base budget, each month', 1], ['pool', 'Savings pool, each month', 1]]],
-['Balls', [['ball', 'What one ball is worth', 1], ['stepBalls', 'Balls per task step'], ['catchBalls', 'Balls for a catch-up'], ['spendCap', 'Most balls from spends in a day'], ['escape', 'Balls to escape a task'], ['streak', 'Daily bonus grows up to (0 turns it off)']]],
+['Balls', [['ball', 'What one ball is worth', 1], ['stepBalls', 'Balls per task step'], ['catchBalls', 'Balls for a catch-up'], ['spendCap', 'Most balls from spends in a day'], ['escape', 'Balls to escape a task'], ['weekPay', 'Balls for the first weekly tick each day'], ['streak', 'Daily bonus grows up to (0 turns it off)']]],
 ['Gacha', [['pity', 'Epic guaranteed within how many pulls'], ['upg', 'Lucky upgrade chance, %'], ['lucky', 'Extra balls per Lucky Epic step'], ['quick', 'Quick tasks at full pay each day']]]];
 const isRate = k => ['fun', 'food', 'pool'].includes(k);
 function settings() {
@@ -476,7 +478,7 @@ function showReview(ym) {
   const pipLine = r.best ? `I told ${him}! Did you show ${him} “${esc(r.best.name)}”? Show ${him}!` : r.people ? `See? ${plural(r.people, 'person').replace('persons', 'people')}! That’s real teamwork!` : `You’re still here, and next month is ours!`;
   openOv(`<div><p>${monthName(ym)}</p><h1>Performance review</h1></div>
 <div style="display:flex;align-items:flex-end;justify-content:center;gap:4px"><div style="width:52%;max-width:210px">${pipArt({ who: r.parent, label: who })}</div><div style="width:30%;max-width:116px">${pipArt({ balls: S.balls, mood: 'happy', label: 'Pip' })}</div></div>
-<section class="card">${r.days ? `<div class="row"><span>Attendance</span><b>${plural(r.days, 'day')}</b></div>` : ''}<div class="row"><span>Tasks delivered</span><b>${r.tasks}${r.epics ? `, with ${plural(r.epics, 'Epic')}` : ''}</b></div><div class="row"><span>Stakeholders engaged</span><b>${r.people}</b></div><div class="row"><span>Savings retained</span><b>${money(r.saved)}</b></div></section>
+<section class="card">${r.days ? `<div class="row"><span>Attendance</span><b>${plural(r.days, 'day')}</b></div>` : ''}<div class="row"><span>Tasks delivered</span><b>${r.tasks}${r.epics ? `, with ${plural(r.epics, 'Epic')}` : ''}</b></div><div class="row"><span>Stakeholders engaged</span><b>${r.people}</b></div>${r.weekly ? `<div class="row"><span>Weekly duties</span><b>${r.weekly} completed</b></div>` : ''}<div class="row"><span>Savings retained</span><b>${money(r.saved)}</b></div></section>
 <p class="say ${r.parent}">${who}: ${verdict}</p><p class="say pip" style="margin-left:36px">Pip: ${pipLine}</p>
 <button class="btn plain sm push" data-a="shareReview" data-v="${ym}">Share this review</button><button class="btn dark" data-a="reviewDone" data-v="${ym}">Start ${monthName(nextMonth(ym))}</button>`);
   if (r.effort > 5) confetti(100);
@@ -557,6 +559,7 @@ const A = {
   escapeGo: () => { closeSheet(); if (escapeTask(S)) { commit(); toast('You’re free! The machine is unlocked.'); } },
   crank, skipPull, motion: chooseMotion, odds, showDone: () => { $('#show').className = ''; $('#show').innerHTML = ''; $('#app').inert = false; render(); $('#main').scrollTop = 0; },
   dropTo: v => { dropTo = v; render(); }, drop: v => drop(+v),
+  tick, weekEdit: weekSheet, weekRemove: v => { remember(); removeWeekly(S, v); closeSheet(); keepScroll(() => commit()); toast('Taken off the list', true); },
   poke, tuckInfo, openGift: openGiftNow, wear: wearItem, goalEdit: goalSheet, shareGo,
   goalDrop: () => { remember(); dropGoal(S); closeSheet(); if (dropTo === 'goal') dropTo = 'fun'; commit(); toast('Goal cleared', true); },
   goalClaim: () => { const g = claimGoal(S); if (!g) return; closeSheet(); if (dropTo === 'goal') dropTo = 'fun'; mood = 'heart'; commit(); confetti(160); snd('big'); toast(`Enjoy ${g.name}! You earned it.`); },
@@ -587,6 +590,7 @@ document.addEventListener('click', e => {
   if (b && !b.disabled) A[b.dataset.a](b.dataset.v, b);
 });
 const FORMS = {
+  weekly: (f, id) => { const name = f.get('name').trim(); if (!name) return; remember(); saveWeekly(S, id, name, Math.min(7, Math.max(1, +f.get('times') || 1))); closeSheet(); keepScroll(() => commit()); toast(id ? 'Saved' : 'On the list!', true); },
   task: (f, id) => {
     const tier = +f.get('tier'), name = f.get('name').trim(); if (!name) return;
     const t = { id: id || uid(), name, tier, steps: stepsFor(tier, tier ? [f.get('s0'), f.get('s1'), f.get('s2')] : []), repeat: true };

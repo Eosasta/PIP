@@ -49,6 +49,8 @@ const ITEMS = [
 [['Firework crown', 'Fresh Start'], ['Heart boppers', 'Sweetheart'], ['Little umbrella', 'Monsoon'], ['Flowerpot', 'Garden'], ['Joystick', 'Arcade'], ['Straw sun hat', 'Beach Day'],
   ['Hawker wok', 'Hawker Night'], ['Lion mane', 'Lion City'], ['Mooncake', 'Mooncake capsule'], ['Pumpkin', 'Spooky'], ['Tiny UFO', 'Outer Space'], ['Gingerbread house', 'Gingerbread']]
   .forEach(([h, c], i) => ITEMS.push({ id: `m${i + 1}hat`, kind: 'hat', name: h, month: i + 1 }, { id: `m${i + 1}shell`, kind: 'shell', name: c, month: i + 1 }));
+/* Two skins that luck can never bring: they are earned on the weekly list. */
+ITEMS.push({ id: 'office', kind: 'shell', name: 'Office Pip', month: 0, earn: 'week' }, { id: 'employee', kind: 'shell', name: 'Employee of the Month', month: 0, earn: 'month' });
 const LOOT = [0.15, 0.25, 0.5], LOOT_SURE = 8;
 const NOTES = [
   'You are doing better than you think. Signed, a capsule.', 'I drew you. I ran out of paper at the hair.', 'Good luck number: all of them.', 'If you find a spare sock, it’s mine. I don’t have feet for it. Long story.', 'Today’s forecast: 100% chance of you.',
@@ -121,7 +123,7 @@ function unlocked(s, d = today()) {
   for (let ym = (s.start || d).slice(0, 7), i = 0; ym <= last && i < 12; ym = nextMonth(ym), i++) got.add(+ym.slice(5));
   return ITEMS.filter(i => got.has(i.month) || s.album[i.id]);
 }
-const missing = (s, d = today()) => unlocked(s, d).filter(i => !s.album[i.id]);
+const missing = (s, d = today()) => unlocked(s, d).filter(i => !s.album[i.id] && !i.earn);
 function award(s, key, d) {
   let m = missing(s, d);
   if (!m.length) return null;
@@ -169,11 +171,11 @@ function dropGoal(s, d = today()) { if (s.goal) giveBack(s, s.goal.saved, d); s.
 
 /* ---------- state ---------- */
 const DEFAULT_SET = {
-  ball: 50, stepBalls: 3, catchBalls: 9, spendCap: 9, escape: 3, pity: 10, upg: 10, lucky: 1, streak: 4, quick: 5, sound: true, parent: 'turns', motion: '',
+  ball: 50, stepBalls: 3, catchBalls: 9, spendCap: 9, escape: 3, pity: 10, upg: 10, lucky: 1, streak: 4, quick: 5, weekPay: 3, sound: true, parent: 'turns', motion: '',
 };
 const LIMITS = {
   ball: [1, 100000], stepBalls: [1, 99], catchBalls: [0, 99], spendCap: [0, 99], escape: [0, 99],
-  pity: [1, 100], upg: [0, 100], lucky: [0, 99], streak: [0, 20], quick: [0, 99],
+  pity: [1, 100], upg: [0, 100], lucky: [0, 99], streak: [0, 20], quick: [0, 99], weekPay: [0, 99],
 };
 function fresh() {
   return {
@@ -183,6 +185,7 @@ function fresh() {
     active: null, pityCount: 0, lastTask: '', done: [],
     people: [], meets: [], reviewed: '', backup: '', shown: {},
     seed: uid(), album: {}, wear: { hat: '', shell: '', face: '' }, lootMiss: 0, gift: '', story: 0, notes: 0, none: '', goal: null, goals: [],
+    weekly: [], ticks: [], week: '', weeks: [],
   };
 }
 
@@ -238,6 +241,11 @@ function normalize(x) {
   s.story = int(x.story, 0, STORY.length, 0);
   if (x.goal && typeof x.goal === 'object' && str(x.goal.name).trim()) s.goal = { name: str(x.goal.name, 40), amt: int(x.goal.amt, 1, 1e9, 100), saved: int(x.goal.saved, 0, 1e9, 0) };
   s.goals = arr(x.goals).filter(o => isDate(o.d)).map(o => ({ d: o.d, name: str(o.name, 40), amt: int(o.amt, 0, 1e9, 0) }));
+  const days = a => (Array.isArray(a) ? a : []).filter(isDate);
+  s.weekly = arr(x.weekly).filter(t => str(t.name).trim()).map(t => ({ id: id(t.id), name: str(t.name, 60), times: int(t.times, 1, 7, 1), added: isDate(t.added) ? t.added : today(), ...(t.gone ? { gone: true } : {}), ...(t.min ? { min: int(t.min, 1, 7, 1) } : {}) }));
+  s.ticks = arr(x.ticks).filter(t => isDate(t.d) && s.weekly.some(w => w.id === t.id)).map(t => ({ id: id(t.id), d: t.d, paid: int(t.paid, 0, 99, 0) }));
+  s.week = isDate(x.week) ? x.week : '';
+  s.weeks = arr(x.weeks).filter(w => isDate(w.w)).map(w => ({ w: w.w, full: !!w.full, rows: arr(w.rows).map(r => ({ id: id(r.id), name: str(r.name, 60), times: int(r.times, 1, 7, 1), days: days(r.days) })) }));
   if (s.start && !s.rates.length) return null;
   return s;
 }
@@ -262,6 +270,102 @@ function dailyBonus(s, d = today(), src = '') {
   s.balls += bonus;
   return { bonus, up: n > 1 && bonus > streakLevel(s, n - 1), day: n, first: true };
 }
+
+/* If `src` was the only thing that made a day count, the day and its bonus go too. */
+function dropDay(s, d, src) {
+  const ym = d.slice(0, 7), m = s.shown[ym], day = d.slice(8), e = m && m.log && m.log[day];
+  if (!e || e[1] !== src) return;
+  const spend = s.spends.find(x => x.d === d && x.ball), tick = s.ticks.find(x => x.d === d && x.paid);
+  if (spend || tick) { e[1] = spend ? spend.id : 'w-' + tick.id; return; }
+  s.balls = Math.max(0, s.balls - e[0]);
+  delete m.log[day];
+  if (--m.n < 1) delete s.shown[ym];
+  else if (m.last === d) { const left = Object.keys(m.log).sort().pop(); m.last = `${ym}-${left || '00'}`; }
+}
+
+/* ---------- the weekly list ---------- */
+/* weekly: the list. ticks: this week's ticks, at most one per task per day. weeks: finished weeks, kept for looking back. */
+const addDays = (d, n) => new Date(utc(d) + n * 864e5).toISOString().slice(0, 10);
+const mondayOf = d => addDays(d, -((new Date(utc(d)).getUTCDay() + 6) % 7));
+const tickDays = (s, id) => s.ticks.filter(t => t.id === id).map(t => t.d).sort();
+const weekList = s => s.weekly.filter(t => !t.gone);
+function weekCount(s) {
+  const l = weekList(s);
+  return { boxes: l.reduce((a, t) => a + t.times, 0), done: l.reduce((a, t) => a + Math.min(t.times, tickDays(s, t.id).length), 0) };
+}
+/* A full week: 3 boxes or more, all ticked. Removing or shrinking something that was there on Monday does not make a week full. */
+function weekFull(s) {
+  const l = weekList(s);
+  return l.reduce((a, t) => a + t.times, 0) >= 3
+    && l.every(t => tickDays(s, t.id).length >= Math.max(t.times, t.min || 0))
+    && s.weekly.every(t => !t.gone || t.added >= s.week || tickDays(s, t.id).length >= Math.max(t.times, t.min || 0));
+}
+/* On a new Monday, store the finished week and clear the ticks. Weeks when the app stayed shut are stored as empty. */
+function rollWeek(s, d = today()) {
+  const now = mondayOf(d);
+  if (!s.week) { s.week = now; return true; }
+  if (now <= s.week) return false;
+  for (let w = s.week, i = 0; w < now && i < 60; w = addDays(w, 7), i++) {
+    const rows = s.weekly.filter(t => !t.gone || tickDays(s, t.id).length).map(t => ({ id: t.id, name: t.name, times: t.times, days: tickDays(s, t.id) }));
+    if (rows.length) s.weeks.push({ w, full: weekFull(s), rows });
+    s.ticks = [];
+    s.weekly = weekList(s).map(({ min, ...t }) => t);
+  }
+  s.weeks = s.weeks.slice(-120);
+  s.week = now;
+  return true;
+}
+/* The run of four: weeks that start on the first four Mondays of a month, all full. */
+function weekRun(s) {
+  const ym = s.week.slice(0, 7);
+  let m = mondayOf(`${ym}-07`);
+  const marks = [0, 1, 2, 3].map(i => {
+    const w = addDays(m, i * 7);
+    if (w > s.week) return '';
+    if (w === s.week) return weekFull(s) ? 'full' : 'now';
+    return s.weeks.some(x => x.w === w && x.full) ? 'full' : 'miss';
+  });
+  const nm = nextMonth(ym);
+  return { ym, marks, full: marks.filter(x => x === 'full').length, won: marks.every(x => x === 'full'), open: !marks.includes('miss') && !marks.every(x => x === 'full'), next: mondayOf(`${nm}-07`) };
+}
+const fullWeeks = s => s.weeks.filter(w => w.full).length + (weekFull(s) ? 1 : 0);
+/* Ticks or unticks one day. The first tick for today pays; ticks for earlier days only keep the record right. */
+function toggleTick(s, id, d, now = today()) {
+  rollWeek(s, now);
+  if (!s.weekly.some(t => t.id === id && !t.gone) || d < s.week || d > now) return null;
+  const i = s.ticks.findIndex(t => t.id === id && t.d === d), was = weekFull(s);
+  if (i >= 0) {
+    const [t] = s.ticks.splice(i, 1);
+    let back = 0;
+    if (t.paid) {
+      const other = s.ticks.find(x => x.d === d);
+      if (other) other.paid = t.paid; else { back = t.paid; s.balls = Math.max(0, s.balls - t.paid); }
+      dropDay(s, d, 'w-' + id);
+    }
+    if (was && !weekFull(s)) for (const [k, only] of [['office', !s.weeks.some(w => w.full)], ['employee', true]]) if (only && s.album[k] >= s.week) { delete s.album[k]; if (s.wear.shell === k) s.wear.shell = ''; }
+    return { on: false, back };
+  }
+  const pay = d === now && !s.ticks.some(t => t.d === d && t.paid) ? s.set.weekPay : 0;
+  s.ticks.push({ id, d, paid: pay });
+  s.balls += pay;
+  const full = !was && weekFull(s), won = [];
+  if (full && !s.album.office) { s.album.office = now; won.push('office'); }
+  if (full && weekRun(s).won && !s.album.employee) { s.album.employee = now; won.push('employee'); }
+  return { on: true, pay, full, won };
+}
+function saveWeekly(s, id, name, times, now = today()) {
+  const t = s.weekly.find(x => x.id === id);
+  if (!t) { s.weekly.push({ id: uid(), name, times, added: now }); return; }
+  if (times < t.times && t.added < s.week) t.min = Math.max(t.min || 0, t.times);
+  t.name = name; t.times = times;
+}
+const removeWeekly = (s, id) => { const t = s.weekly.find(x => x.id === id); if (t) t.gone = true; };
+function lastDone(s, id) {
+  let last = tickDays(s, id).pop() || '';
+  for (let i = s.weeks.length - 1; i >= 0 && !last; i--) { const r = s.weeks[i].rows.find(x => x.id === id); if (r && r.days.length) last = r.days[r.days.length - 1]; }
+  return last;
+}
+const weeklyInMonth = (s, ym) => [...s.weeks.flatMap(w => w.rows.flatMap(r => r.days)), ...s.ticks.map(t => t.d)].filter(d => d.startsWith(ym)).length;
 
 /* ---------- budget ---------- */
 function rateAt(s, d) {
@@ -318,15 +422,7 @@ function removeSpend(s, id) {
   if (!o) return;
   s.spends = s.spends.filter(x => x !== o);
   if (o.ball) s.balls = Math.max(0, s.balls - 1);
-  /* if this spend was the only thing that made the day count, the day and its bonus go too */
-  const m = s.shown[o.d.slice(0, 7)], day = o.d.slice(8), e = m && m.log && m.log[day];
-  if (!e || e[1] !== o.id) return;
-  const other = s.spends.find(x => x.d === o.d && x.ball);
-  if (other) { e[1] = other.id; return; }
-  s.balls = Math.max(0, s.balls - e[0]);
-  delete m.log[day];
-  if (--m.n < 1) delete s.shown[o.d.slice(0, 7)];
-  else if (m.last === o.d) { const left = Object.keys(m.log).sort().pop(); m.last = left ? `${o.d.slice(0, 7)}-${left}` : `${o.d.slice(0, 7)}-00`; }
+  dropDay(s, o.d, o.id);
 }
 
 /* ---------- gacha ---------- */
@@ -434,7 +530,7 @@ function review(s, ym) {
   const saved = Math.round(poolLeft(s, end) + (bucket(s, 'fun', after).saved[ym] || 0) + (bucket(s, 'food', after).saved[ym] || 0));
   const best = [...tasks].sort((a, b) => (b.tier + (b.lucky ? 1 : 0)) - (a.tier + (a.lucky ? 1 : 0)))[0];
   const parent = s.set.parent === 'turns' ? (+ym.slice(5) % 2 ? 'papa' : 'mama') : s.set.parent;
-  return { ym, tasks: tasks.length, epics: tasks.filter(t => t.tier === 2).length, people: new Set(meets.map(m => m.pid)).size, saved, best, parent, days: s.shown[ym] ? s.shown[ym].n : 0, effort: tasks.length + meets.length };
+  return { ym, tasks: tasks.length, epics: tasks.filter(t => t.tier === 2).length, people: new Set(meets.map(m => m.pid)).size, saved, best, parent, days: s.shown[ym] ? s.shown[ym].n : 0, weekly: weeklyInMonth(s, ym), effort: tasks.length + meets.length + Math.round(weeklyInMonth(s, ym) / 3) };
 }
 
-if (typeof module !== 'undefined') module.exports = { NOTES, STORY_COUNT: STORY.length, unlocked, sayNone, canSayNone, quickSpent, ITEMS, STORY, luck, taskLoot, openGift, claimGoal, dropGoal, goalFull, missing, TIERS, MULT, AVG_MULT, SLOT_ODDS, fresh, normalize, bucket, poolLeft, addSpend, removeSpend, setRates, rateAt, tierChances, pityLeft, pull, doStep, retire, streakInfo, dailyBonus, escapeTask, dropBall, plan, catchUp, daysLeft, reviewDue, review, daysBetween, daysIn, nextMonth, prevMonth, stepsFor, perStep };
+if (typeof module !== 'undefined') module.exports = { mondayOf, addDays, rollWeek, weekCount, weekFull, weekRun, fullWeeks, toggleTick, saveWeekly, removeWeekly, lastDone, weeklyInMonth, NOTES, STORY_COUNT: STORY.length, unlocked, sayNone, canSayNone, quickSpent, ITEMS, STORY, luck, taskLoot, openGift, claimGoal, dropGoal, goalFull, missing, TIERS, MULT, AVG_MULT, SLOT_ODDS, fresh, normalize, bucket, poolLeft, addSpend, removeSpend, setRates, rateAt, tierChances, pityLeft, pull, doStep, retire, streakInfo, dailyBonus, escapeTask, dropBall, plan, catchUp, daysLeft, reviewDue, review, daysBetween, daysIn, nextMonth, prevMonth, stepsFor, perStep };

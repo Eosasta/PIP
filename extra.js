@@ -49,7 +49,8 @@ function album() {
 <div><p class="c" style="margin-bottom:6px">${n} of ${all.length} collected</p><div class="meter"><i style="width:${n / all.length * 100}%"></i></div></div>
 <p class="small c">Finished tasks can bring something new, and so can Pip’s sealed capsules. Tap one to wear it.</p>
 ${now.length ? `<h2>${monthName(today().slice(0, 7))} specials · ${now.filter(i => S.album[i.id]).length} of ${now.length}</h2><div class="album two-up">${now.map(cell).join('')}</div>` : ''}<p class="small c">${all.length < ITEMS.length ? 'Two new specials arrive with each month’s machine. They never leave, so there’s no rush.' : 'You’ve reached every month’s specials.'}</p>
-${KINDS.map(([k, t]) => { const l = all.filter(i => i.kind === k && !(i.month && i.month === m)); return `<h2>${t} · ${l.filter(i => S.album[i.id]).length} of ${l.length}</h2><div class="album">${l.map(cell).join('')}</div>`; }).join('')}
+${earnCells(cell)}
+${KINDS.map(([k, t]) => { const l = all.filter(i => i.kind === k && !i.earn && !(i.month && i.month === m)); return `<h2>${t} · ${l.filter(i => S.album[i.id]).length} of ${l.length}</h2><div class="album">${l.map(cell).join('')}</div>`; }).join('')}
 <h2>Pip Family Files · ${S.story} of ${STORY.length}</h2>
 ${S.story ? `<section class="card">${STORY.slice(0, S.story).map((t, i) => `<p><b>${i + 1}.</b> ${t}</p>`).join('')}</section>` : ''}${S.story < STORY.length ? `<p class="small c">The next page is in one of Pip’s sealed capsules.</p>` : ''}`;
 }
@@ -126,11 +127,11 @@ ${nest(pipArt({ mood: 'star', shell: 2 }), 290, 330, 500)}<rect x="90" y="850" w
 }
 function reviewPoster(r, verdict) {
   const who = r.parent === 'mama' ? 'Mama Pip' : 'Papa Pip';
-  const rows = [['Attendance', plural(r.days, 'day')], ['Tasks delivered', String(r.tasks)], ['Stakeholders engaged', String(r.people)], ['Savings retained', 'CLASSIFIED']];
+  const rows = [['Attendance', plural(r.days, 'day')], ['Tasks delivered', String(r.tasks)], ['Stakeholders engaged', String(r.people)], ...(r.weekly ? [['Weekly duties', `${r.weekly} completed`]] : []), ['Savings retained', 'CLASSIFIED']], h = 36 + rows.length * 76;
   return poster(`<text x="540" y="130" font-size="44" fill="#fff">${monthName(r.ym)}</text><text x="540" y="218" font-size="82" fill="#fff" font-weight="900">Performance Review</text>
-${nest(pipArt({ who: r.parent }), 200, 260, 430)}${nest(pipArt({ balls: S.balls, mood: 'happy' }), 640, 400, 250)}<rect x="90" y="700" width="900" height="340" rx="44" fill="#fff"/>
-${rows.map((x, i) => `<text x="140" y="${776 + i * 76}" font-size="42" fill="${INK}" text-anchor="start">${x[0]}</text><text x="940" y="${776 + i * 76}" font-size="42" fill="${i === 3 ? '#B3261E' : INK}" text-anchor="end">${x[1]}</text>`).join('')}
-<rect x="90" y="1076" width="900" height="160" rx="44" fill="#FFD23F"/>${lines(`${who}: “${verdict}”`, 1140, 42, 40, INK)}`, r.parent === 'mama' ? '#9E3569' : '#33459B', '#fff');
+${nest(pipArt({ who: r.parent }), 200, 260, 430)}${nest(pipArt({ balls: S.balls, mood: 'happy' }), 640, 400, 250)}<rect x="90" y="${r.weekly ? 670 : 700}" width="900" height="${h}" rx="44" fill="#fff"/>
+${rows.map((x, i) => `<text x="140" y="${(r.weekly ? 746 : 776) + i * 76}" font-size="42" fill="${INK}" text-anchor="start">${x[0]}</text><text x="940" y="${(r.weekly ? 746 : 776) + i * 76}" font-size="42" fill="${i === rows.length - 1 ? '#B3261E' : INK}" text-anchor="end">${x[1]}</text>`).join('')}
+<rect x="90" y="${r.weekly ? 1112 : 1076}" width="900" height="160" rx="44" fill="#FFD23F"/>${lines(`${who}: “${verdict}”`, r.weekly ? 1176 : 1140, 42, 40, INK)}`, r.parent === 'mama' ? '#9E3569' : '#33459B', '#fff');
 }
 async function sharePic(svg, name) {
   shareFile = null;
